@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเช็คชื่อ | โดย คุณครูเอ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap');
+        body { font-family: 'Kanit', sans-serif; background-color: #f8fafc; }
+        .purple-main { color: #8b5cf6; }
+        .bg-purple-main { background-color: #8b5cf6; }
+        .tab-active { border-bottom: 3px solid #8b5cf6; color: #8b5cf6; font-weight: 600; }
+        .btn-status { transition: all 0.2s; border-radius: 0.75rem; font-weight: 600; font-size: 0.75rem; padding: 0.4rem 0.8rem; }
+
+        /* --- Cyberpunk Loading Overlay CSS --- */
+        #loadingOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 15, 0.95); display: none;
+            flex-direction: column; align-items: center; justify-content: center; z-index: 9999;
+        }
+        .loader-container { position: relative; width: 120px; height: 120px; }
+        .loader-circle {
+            position: absolute; width: 100%; height: 100%;
+            border: 4px solid transparent; border-top: 4px solid #8b5cf6;
+            border-right: 4px solid #00f2ff; border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.5), inset 0 0 15px rgba(0, 242, 255, 0.2);
+        }
+        .loader-check {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            color: #00f2ff; font-size: 3rem; text-shadow: 0 0 20px #00f2ff;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .loader-text {
+            margin-top: 2rem; color: #00f2ff; font-weight: bold; letter-spacing: 2px;
+            text-transform: uppercase; text-shadow: 0 0 10px #00f2ff; font-size: 0.9rem;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .success .loader-circle { animation: none; border-color: #00f2ff; transition: 0.5s; }
+        .success .loader-check { transform: translate(-50%, -50%) scale(1); }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="loadingOverlay">
+        <div class="loader-container" id="loaderContainer">
+            <div class="loader-circle"></div>
+            <i class="fas fa-check loader-check"></i>
+        </div>
+        <div class="loader-text" id="loadingText">SYSTEM PROCESSING...</div>
+    </div>
+
+    <div id="authPage" class="min-h-screen bg-white flex flex-col">
+        <nav class="p-6 flex justify-between items-center max-w-7xl mx-auto w-full">
+            <div class="text-xl font-bold purple-main">ระบบเช็คชื่อ <span class="text-gray-300 font-light ml-2">| โดย คุณครูเอ</span></div>
+            <div class="space-x-3">
+                <button onclick="openModal('loginModal')" class="text-gray-600 hover:text-purple-600 font-medium">เข้าสู่ระบบ</button>
+                <button onclick="openModal('regModal')" class="bg-purple-main text-white px-5 py-2 rounded-full shadow-lg">สมัครสมาชิก</button>
+            </div>
+        </nav>
+        <main class="flex-grow flex flex-col items-center justify-center text-center px-4">
+            <h1 class="text-7xl font-bold purple-main mb-4">ระบบเช็คชื่อ</h1>
+            <p class="text-2xl text-gray-700 mb-8 font-medium">เช็คชื่อสุดสมาร์ท เช็คคลาสได้แบบปัง!!</p>
+            <button onclick="openModal('loginModal')" class="bg-purple-main text-white px-12 py-4 rounded-full text-xl shadow-2xl hover:scale-105 transition-all">
+                <i class="fas fa-sign-in-alt mr-2"></i> เข้าสู่ระบบคุณครู
+            </button>
+        </main>
+    </div>
+
+    <div id="adminPage" class="hidden min-h-screen bg-slate-50 p-6">
+        <nav class="max-w-6xl mx-auto flex justify-between items-center mb-8">
+            <h2 class="text-2xl font-bold"><i class="fas fa-user-shield purple-main mr-2"></i> แผงควบคุมเจ้าหน้าที่</h2>
+            <button onclick="logout()" class="text-red-500 font-medium">ออกจากระบบ</button>
+        </nav>
+        <main class="max-w-6xl mx-auto">
+            <div class="bg-white rounded-[2rem] shadow-sm border overflow-hidden">
+                <div class="p-6 border-b flex justify-between items-center">
+                    <h3 class="font-bold text-lg">รายชื่อคุณครูในระบบ</h3>
+                    <span id="userCount" class="bg-purple-100 text-purple-600 px-4 py-1 rounded-full text-sm font-bold">0 คน</span>
+                </div>
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 text-gray-400 text-xs uppercase">
+                        <tr>
+                            <th class="p-5">ชื่อคุณครู</th>
+                            <th class="p-5">Username</th>
+                            <th class="p-5">วันที่สมัคร</th>
+                            <th class="p-5 text-right">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminUserList"></tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <div id="classroomPage" class="hidden min-h-screen">
+        <nav class="bg-white shadow-sm border-b p-6 flex justify-between items-center">
+            <div class="text-xl font-bold">เลือกห้องเรียน <span class="purple-main font-medium ml-2">| คุณครู <span id="teacherNameDisplay"></span></span></div>
+            <button onclick="logout()" class="text-gray-400 hover:text-red-500"><i class="fas fa-power-off"></i> ออกจากระบบ</button>
+        </nav>
+        <main class="max-w-7xl mx-auto p-8">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-3xl font-bold text-gray-800">ห้องเรียนของฉัน</h2>
+                <button onclick="openModal('addClassroomModal')" class="bg-purple-main text-white px-6 py-3 rounded-2xl shadow-lg flex items-center gap-2">
+                    <i class="fas fa-plus-circle"></i> สร้างห้องเรียนใหม่
+                </button>
+            </div>
+            <div id="classroomGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+        </main>
+    </div>
+
+    <div id="mainApp" class="hidden">
+        <nav class="bg-white shadow-sm border-b sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-6 flex justify-between items-center h-16">
+                <div class="flex items-center gap-4">
+                    <button onclick="backToDashboard()" class="text-gray-400 hover:text-purple-600"><i class="fas fa-arrow-left text-xl"></i></button>
+                    <span class="text-xl font-bold">ห้องเรียน: <span id="currentRoomDisplay" class="purple-main"></span></span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button onclick="openModal('addModal')" class="bg-purple-main text-white px-4 py-2 rounded-xl text-sm"><i class="fas fa-user-plus mr-1"></i> เพิ่มนักเรียน</button>
+                </div>
+            </div>
+            <div class="max-w-7xl mx-auto px-6 flex gap-8">
+                <button id="tab-checkin" onclick="changeTab('checkin')" class="pb-3 tab-active">เช็คชื่อวันนี้</button>
+                <button id="tab-history" onclick="changeTab('history')" class="pb-3 text-gray-400">ประวัติการเช็คชื่อ</button>
+            </div>
+        </nav>
+
+        <main class="max-w-7xl mx-auto p-6">
+            <div id="page-checkin">
+                <div class="bg-white p-5 rounded-3xl border mb-8 flex flex-wrap gap-4 items-center justify-between shadow-sm">
+                    <div class="flex flex-wrap gap-3 items-center">
+                        <input type="date" id="inputDate" class="px-4 py-2 bg-gray-50 border rounded-2xl outline-none">
+                        <button onclick="checkAll()" class="bg-green-500 text-white px-5 py-2 rounded-2xl flex items-center gap-2 hover:bg-green-600 transition"><i class="fas fa-check-circle"></i> มาหมด</button>
+                        <button onclick="saveToday()" class="bg-indigo-600 text-white px-6 py-2 rounded-2xl shadow-lg flex items-center gap-2 hover:bg-indigo-700 transition"><i class="fas fa-save"></i> บันทึกข้อมูล</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <label class="bg-blue-600 text-white px-4 py-2 rounded-2xl cursor-pointer flex items-center gap-2 hover:bg-blue-700 transition">
+                            <i class="fas fa-file-import"></i> นำเข้า CSV
+                            <input type="file" id="csvFileInput" accept=".csv" class="hidden" onchange="importCSV(this)">
+                        </label>
+                        <button onclick="exportPDF()" class="bg-white border text-gray-600 px-4 py-2 rounded-2xl hover:bg-gray-50"><i class="fas fa-file-pdf text-red-500 mr-1"></i> PDF</button>
+                        <button onclick="randomPick()" class="bg-orange-500 text-white px-4 py-2 rounded-2xl"><i class="fas fa-dice"></i> สุ่มชื่อ</button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-gray-400 text-xs uppercase">
+                            <tr>
+                                <th class="p-5">ชื่อ-นามสกุล</th>
+                                <th class="p-5 text-center">ชั้น</th>
+                                <th class="p-5 text-center">เลขที่</th>
+                                <th class="p-5 text-center">สถานะ</th>
+                                <th class="p-5 text-right">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentRows"></tbody>
+                    </table>
+                    <div id="emptyMsg" class="p-20 text-center text-gray-300 hidden">
+                        <i class="fas fa-users text-5xl mb-4 block"></i> ไม่มีรายชื่อนักเรียนในห้องนี้
+                    </div>
+                </div>
+            </div>
+
+            <div id="page-history" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="historyContainer"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="loginModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] p-4">
+        <div class="bg-white p-8 rounded-[2rem] w-full max-w-sm">
+            <h3 class="text-2xl font-bold mb-6 purple-main text-center">เข้าสู่ระบบครู</h3>
+            <input type="text" id="logUser" placeholder="ชื่อผู้ใช้" class="w-full p-4 bg-gray-50 border rounded-2xl mb-4 outline-none">
+            <input type="password" id="logPass" placeholder="รหัสผ่าน" class="w-full p-4 bg-gray-50 border rounded-2xl mb-6 outline-none">
+            <button onclick="handleLogin()" class="w-full bg-purple-main text-white py-4 rounded-2xl font-bold">เข้าใช้งาน</button>
+            <button onclick="closeModal('loginModal')" class="w-full text-gray-400 mt-4 text-sm text-center">ปิด</button>
+        </div>
+    </div>
+
+    <div id="regModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] p-4">
+        <div class="bg-white p-8 rounded-[2rem] w-full max-w-sm">
+            <h3 class="text-2xl font-bold mb-6 purple-main text-center">สมัครสมาชิก</h3>
+            <input type="text" id="regName" placeholder="ชื่อคุณครู" class="w-full p-4 bg-gray-50 border rounded-2xl mb-4 outline-none">
+            <input type="text" id="regUser" placeholder="Username" class="w-full p-4 bg-gray-50 border rounded-2xl mb-4 outline-none">
+            <input type="password" id="regPass" placeholder="Password" class="w-full p-4 bg-gray-50 border rounded-2xl mb-6 outline-none">
+            <button onclick="handleRegister()" class="w-full bg-purple-main text-white py-4 rounded-2xl font-bold">สมัครสมาชิก</button>
+            <button onclick="closeModal('regModal')" class="w-full text-gray-400 mt-4 text-sm text-center">ปิด</button>
+        </div>
+    </div>
+
+    <div id="addClassroomModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] p-4">
+        <div class="bg-white p-8 rounded-[2rem] w-full max-w-sm">
+            <h3 class="text-xl font-bold mb-6">สร้างห้องเรียนใหม่</h3>
+            <input type="text" id="roomName" placeholder="เช่น ม.1/1 หรือ ป.4/2" class="w-full p-4 bg-gray-50 border rounded-2xl mb-6 outline-none">
+            <button onclick="addClassroom()" class="w-full bg-purple-main text-white py-4 rounded-2xl font-bold">ยืนยันสร้างห้อง</button>
+            <button onclick="closeModal('addClassroomModal')" class="w-full text-gray-400 mt-4 text-center">ยกเลิก</button>
+        </div>
+    </div>
+
+    <div id="addModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] p-4">
+        <div class="bg-white p-8 rounded-[2rem] w-full max-w-md">
+            <h3 class="text-xl font-bold mb-6">เพิ่มนักเรียนเข้าห้อง</h3>
+            <input type="text" id="sName" placeholder="ชื่อ-นามสกุล" class="w-full p-4 border rounded-2xl mb-4 outline-none">
+            <input type="text" id="sLevel" placeholder="ชั้น (เช่น ม.1/1)" class="w-full p-4 border rounded-2xl mb-4 outline-none">
+            <input type="number" id="sNo" placeholder="เลขที่" class="w-full p-4 border rounded-2xl mb-6 outline-none">
+            <button onclick="addStudent()" class="w-full bg-purple-main text-white py-3 rounded-2xl font-bold">บันทึกรายชื่อ</button>
+            <button onclick="closeModal('addModal')" class="w-full text-gray-400 mt-4 text-center">ยกเลิก</button>
+        </div>
+    </div>
+
+    <div id="detailModal" class="fixed inset-0 bg-black/70 hidden flex items-center justify-center z-[110] p-4">
+        <div class="bg-white rounded-[2rem] w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden">
+            <div class="p-6 bg-purple-50 flex justify-between items-center border-b">
+                <h3 class="text-xl font-bold">ประวัติวันที่ <span id="dtDate" class="purple-main"></span></h3>
+                <button onclick="closeModal('detailModal')" class="text-gray-400 text-2xl"><i class="fas fa-times-circle"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto">
+                <table class="w-full text-left">
+                    <thead class="text-xs text-gray-400 border-b">
+                        <tr><th class="p-3">ชื่อ-นามสกุล</th><th class="p-3 text-center">ชั้น</th><th class="p-3 text-center">เลขที่</th><th class="p-3 text-center">สถานะ</th></tr>
+                    </thead>
+                    <tbody id="dtBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    const ADMIN_USER = "67121440117";
+    const ADMIN_PASS = "123";
+
+    let teacher = null;
+    let currentRoomId = null;
+    let students = [];
+    let historyData = [];
+    let userDatabase = JSON.parse(localStorage.getItem('user_db')) || [];
+
+    // --- Helper: ระบบ Loading ใหม่ ---
+    function triggerLoading(text, duration = 1200, callback) {
+        const overlay = document.getElementById('loadingOverlay');
+        const container = document.getElementById('loaderContainer');
+        const textEl = document.getElementById('loadingText');
+        
+        overlay.style.display = 'flex';
+        container.classList.remove('success');
+        textEl.innerText = text;
+
+        setTimeout(() => {
+            container.classList.add('success');
+            textEl.innerText = "COMPLETED";
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                if(callback) callback();
+            }, 600);
+        }, duration);
+    }
+
+    window.onload = () => {
+        const dateInput = document.getElementById('inputDate');
+        if(dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+        
+        const session = localStorage.getItem('hiclass_session');
+        if(session) { 
+            const data = JSON.parse(session);
+            if(data.user === ADMIN_USER) {
+                showAdminDashboard();
+            } else {
+                teacher = data;
+                showDashboard(); 
+            }
+        }
+    };
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    // --- 1. ระบบ AUTH ---
+    function handleRegister() {
+        const u = document.getElementById('regUser').value;
+        const p = document.getElementById('regPass').value;
+        const n = document.getElementById('regName').value;
+        if(!u || !p || !n) return alert("กรุณากรอกข้อมูลให้ครบทุกช่อง");
+
+        if(userDatabase.some(user => user.user === u) || u === ADMIN_USER) {
+            return alert("Username นี้ถูกใช้งานแล้ว");
+        }
+
+        triggerLoading("REGISTERING USER...", 1500, () => {
+            const newUser = { name: n, user: u, pass: p, date: new Date().toLocaleDateString('th-TH') };
+            userDatabase.push(newUser);
+            localStorage.setItem('user_db', JSON.stringify(userDatabase));
+            alert("สมัครสมาชิกสำเร็จ!");
+            closeModal('regModal');
+        });
+    }
+
+    function handleLogin() {
+        const u = document.getElementById('logUser').value;
+        const p = document.getElementById('logPass').value;
+        if(!u || !p) return alert("กรุณากรอก Username และ Password");
+
+        triggerLoading("AUTHENTICATING...", 1200, () => {
+            if (u === ADMIN_USER && p === ADMIN_PASS) {
+                localStorage.setItem('hiclass_session', JSON.stringify({user: u, role: 'admin'}));
+                showAdminDashboard();
+                closeModal('loginModal');
+                return;
+            }
+
+            const found = userDatabase.find(user => user.user === u && user.pass === p);
+            if(found) {
+                teacher = found;
+                localStorage.setItem('hiclass_session', JSON.stringify(found));
+                showDashboard();
+                closeModal('loginModal');
+            } else {
+                alert("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
+            }
+        });
+    }
+
+    function logout() { 
+        triggerLoading("LOGGING OUT...", 800, () => {
+            localStorage.removeItem('hiclass_session'); 
+            location.reload(); 
+        });
+    }
+
+    // --- 2. ระบบ ADMIN ---
+    function showAdminDashboard() {
+        document.getElementById('authPage').classList.add('hidden');
+        document.getElementById('adminPage').classList.remove('hidden');
+        renderAdminTable();
+    }
+
+    function renderAdminTable() {
+        const tbody = document.getElementById('adminUserList');
+        document.getElementById('userCount').innerText = `${userDatabase.length} คน`;
+        tbody.innerHTML = userDatabase.map(u => `
+            <tr class="border-b hover:bg-gray-50">
+                <td class="p-5 font-medium">${u.name}</td>
+                <td class="p-5 text-gray-500">${u.user}</td>
+                <td class="p-5 text-gray-400 text-sm">${u.date}</td>
+                <td class="p-5 text-right">
+                    <button onclick="deleteTeacher('${u.user}')" class="text-red-500 hover:underline"><i class="fas fa-trash-alt mr-1"></i> ลบผู้ใช้</button>
+                </td>
+            </tr>
+        `).join('') || '<tr><td colspan="4" class="p-10 text-center text-gray-300">ยังไม่มีคุณครูสมัครสมาชิก</td></tr>';
+    }
+
+    function deleteTeacher(username) {
+        if(confirm(`ยืนยันการลบคุณครู Username: ${username} ?`)) {
+            triggerLoading("DELETING USER...", 1000, () => {
+                userDatabase = userDatabase.filter(u => u.user !== username);
+                localStorage.setItem('user_db', JSON.stringify(userDatabase));
+                renderAdminTable();
+            });
+        }
+    }
+
+    // --- 3. ระบบจัดการห้องเรียน ---
+    function showDashboard() {
+        document.getElementById('authPage').classList.add('hidden');
+        document.getElementById('mainApp').classList.add('hidden');
+        document.getElementById('classroomPage').classList.remove('hidden');
+        document.getElementById('teacherNameDisplay').innerText = teacher.name;
+        renderClassrooms();
+    }
+
+    function addClassroom() {
+        const name = document.getElementById('roomName').value;
+        if(!name) return;
+        triggerLoading("CREATING CLASSROOM...", 1000, () => {
+            const rooms = JSON.parse(localStorage.getItem(`rooms_${teacher.user}`) || '[]');
+            rooms.push({ id: Date.now(), name: name });
+            localStorage.setItem(`rooms_${teacher.user}`, JSON.stringify(rooms));
+            document.getElementById('roomName').value = '';
+            closeModal('addClassroomModal');
+            renderClassrooms();
+        });
+    }
+
+    function renderClassrooms() {
+        const rooms = JSON.parse(localStorage.getItem(`rooms_${teacher.user}`) || '[]');
+        const grid = document.getElementById('classroomGrid');
+        grid.innerHTML = rooms.map(r => `
+            <div class="bg-white p-8 rounded-[2rem] border-2 border-transparent hover:border-purple-400 cursor-pointer shadow-sm hover:shadow-xl transition-all group relative" onclick="enterRoom(${r.id}, '${r.name}')">
+                <button onclick="event.stopPropagation(); delRoom(${r.id})" class="absolute top-4 right-4 text-gray-200 hover:text-red-500 opacity-0 group-hover:opacity-100 transition"><i class="fas fa-trash"></i></button>
+                <div class="w-16 h-16 bg-purple-100 text-purple-600 rounded-2xl flex items-center justify-center text-2xl mb-4">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+                <div class="text-2xl font-bold text-gray-800">${r.name}</div>
+                <div class="text-gray-400 text-sm mt-1">คลิกเพื่อจัดการ</div>
+            </div>
+        `).join('');
+    }
+
+    function delRoom(id) {
+        if(confirm('ยืนยันลบห้องเรียนนี้? ข้อมูลทั้งหมดจะหายไป')) {
+            triggerLoading("REMOVING DATA...", 1200, () => {
+                let rooms = JSON.parse(localStorage.getItem(`rooms_${teacher.user}`) || '[]');
+                rooms = rooms.filter(r => r.id !== id);
+                localStorage.setItem(`rooms_${teacher.user}`, JSON.stringify(rooms));
+                localStorage.removeItem(`students_${teacher.user}_${id}`);
+                localStorage.removeItem(`history_${teacher.user}_${id}`);
+                renderClassrooms();
+            });
+        }
+    }
+
+    function enterRoom(id, name) {
+        triggerLoading("ACCESSING CLASS...", 800, () => {
+            currentRoomId = id;
+            document.getElementById('classroomPage').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('currentRoomDisplay').innerText = name;
+            loadRoomData();
+        });
+    }
+
+    function backToDashboard() { 
+        triggerLoading("RETURNING...", 600, () => showDashboard());
+    }
+
+    function loadRoomData() {
+        students = JSON.parse(localStorage.getItem(`students_${teacher.user}_${currentRoomId}`) || '[]');
+        historyData = JSON.parse(localStorage.getItem(`history_${teacher.user}_${currentRoomId}`) || '[]');
+        renderTable();
+    }
+
+    function addStudent() {
+        const no = document.getElementById('sNo').value;
+        const name = document.getElementById('sName').value;
+        const level = document.getElementById('sLevel').value;
+        if(!name) return;
+        triggerLoading("ADDING STUDENT...", 700, () => {
+            students.push({ no, name, level, status: null });
+            students.sort((a,b) => a.no - b.no);
+            saveData();
+            closeModal('addModal');
+            document.getElementById('sNo').value = '';
+            document.getElementById('sName').value = '';
+            document.getElementById('sLevel').value = '';
+        });
+    }
+
+    function renderTable() {
+        const body = document.getElementById('studentRows');
+        body.innerHTML = '';
+        document.getElementById('emptyMsg').classList.toggle('hidden', students.length > 0);
+        
+        students.forEach((s, i) => {
+            const tr = document.createElement('tr');
+            tr.className = "border-b hover:bg-gray-50 transition";
+            tr.innerHTML = `
+                <td class="p-5 font-semibold text-gray-800">${s.name}</td>
+                <td class="p-5 text-center text-gray-500">${s.level || '-'}</td>
+                <td class="p-5 text-center font-bold text-gray-500">${s.no || '-'}</td>
+                <td class="p-5">
+                    <div class="flex justify-center gap-1">
+                        ${['มา', 'สาย', 'ลา', 'ป่วย', 'ขาด'].map(st => `
+                            <button onclick="setStatus(${i}, '${st}')" class="btn-status ${s.status === st ? getStatusColor(st) : 'bg-gray-100 text-gray-400'}">${st}</button>
+                        `).join('')}
+                    </div>
+                </td>
+                <td class="p-5 text-right"><button onclick="delStudent(${i})" class="text-gray-200 hover:text-red-500"><i class="fas fa-trash-alt"></i></button></td>
+            `;
+            body.appendChild(tr);
+        });
+    }
+
+    function getStatusColor(s) {
+        if(s==='มา') return 'bg-green-500 text-white shadow-md shadow-green-200';
+        if(s==='สาย') return 'bg-yellow-500 text-white shadow-md shadow-yellow-200';
+        if(s==='ลา') return 'bg-blue-500 text-white shadow-md shadow-blue-200';
+        if(s==='ป่วย') return 'bg-pink-500 text-white shadow-md shadow-pink-200';
+        return 'bg-red-500 text-white shadow-md shadow-red-200';
+    }
+
+    function setStatus(i, st) { students[i].status = st; saveData(); }
+    function checkAll() { 
+        triggerLoading("CHECKING ALL...", 600, () => {
+            students.forEach(s => s.status = 'มา'); 
+            saveData(); 
+        });
+    }
+    function delStudent(i) { 
+        if(confirm('ลบนักเรียนคนนี้?')) { 
+            triggerLoading("REMOVING...", 500, () => {
+                students.splice(i, 1); 
+                saveData(); 
+            });
+        } 
+    }
+    function saveData() { 
+        localStorage.setItem(`students_${teacher.user}_${currentRoomId}`, JSON.stringify(students)); 
+        renderTable(); 
+    }
+
+    function changeTab(t) {
+        document.getElementById('page-checkin').classList.toggle('hidden', t !== 'checkin');
+        document.getElementById('page-history').classList.toggle('hidden', t !== 'history');
+        document.getElementById('tab-checkin').className = t === 'checkin' ? 'pb-3 tab-active text-purple-600 font-bold' : 'pb-3 text-gray-400';
+        document.getElementById('tab-history').className = t === 'history' ? 'pb-3 tab-active text-purple-600 font-bold' : 'pb-3 text-gray-400';
+        if(t === 'history') renderHistory();
+    }
+
+    function saveToday() {
+        const date = document.getElementById('inputDate').value;
+        triggerLoading("SAVING RECORDS...", 1500, () => {
+            const log = {
+                id: Date.now(),
+                date: date,
+                stats: { 
+                    มา: students.filter(s => s.status === 'มา').length, 
+                    สาย: students.filter(s => s.status === 'สาย').length, 
+                    ลา: students.filter(s => s.status === 'ลา').length, 
+                    ป่วย: students.filter(s => s.status === 'ป่วย').length, 
+                    ขาด: students.filter(s => s.status === 'ขาด').length 
+                },
+                details: JSON.parse(JSON.stringify(students))
+            };
+            historyData = historyData.filter(h => h.date !== date);
+            historyData.unshift(log);
+            localStorage.setItem(`history_${teacher.user}_${currentRoomId}`, JSON.stringify(historyData));
+            alert("บันทึกประวัติเช็คชื่อเรียบร้อย!");
+        });
+    }
+
+    function renderHistory() {
+        const container = document.getElementById('historyContainer');
+        if(historyData.length === 0) { container.innerHTML = '<p class="col-span-3 text-center text-gray-400 p-10">ยังไม่มีประวัติการเช็คชื่อ</p>'; return; }
+        container.innerHTML = historyData.map(h => `
+            <div onclick="showDetail(${h.id})" class="bg-white p-6 rounded-[2rem] border shadow-sm cursor-pointer hover:shadow-md transition relative group">
+                <button onclick="event.stopPropagation(); delHis(${h.id})" class="absolute top-4 right-4 text-gray-200 hover:text-red-500"><i class="fas fa-times-circle"></i></button>
+                <div class="text-xl font-bold mb-4 text-gray-800">${h.date}</div>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <span class="text-green-600">มา: ${h.stats.มา}</span>
+                    <span class="text-yellow-600">สาย: ${h.stats.สาย}</span>
+                    <span class="text-blue-600">ลา: ${h.stats.ลา}</span>
+                    <span class="text-red-600">ขาด: ${h.stats.ขาด}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function showDetail(id) {
+        const h = historyData.find(x => x.id === id);
+        document.getElementById('dtDate').innerText = h.date;
+        document.getElementById('dtBody').innerHTML = h.details.map(s => `
+            <tr class="border-b">
+                <td class="p-3 font-medium">${s.name}</td>
+                <td class="p-3 text-center">${s.level || '-'}</td>
+                <td class="p-3 text-center">${s.no || '-'}</td>
+                <td class="p-3 text-center"><span class="px-2 py-1 rounded-lg text-[10px] font-bold ${getStatusBadgeClass(s.status)}">${s.status || 'N/A'}</span></td>
+            </tr>
+        `).join('');
+        openModal('detailModal');
+    }
+
+    function getStatusBadgeClass(status) {
+        if(status === 'มา') return 'bg-green-100 text-green-600';
+        if(status === 'สาย') return 'bg-yellow-100 text-yellow-600';
+        if(status === 'ลา') return 'bg-blue-100 text-blue-600';
+        if(status === 'ขาด') return 'bg-red-100 text-red-600';
+        return 'bg-gray-100 text-gray-400';
+    }
+
+    function delHis(id) {
+        if(confirm('ลบประวัตินี้?')) {
+            triggerLoading("DELETING LOG...", 1000, () => {
+                historyData = historyData.filter(x => x.id !== id);
+                localStorage.setItem(`history_${teacher.user}_${currentRoomId}`, JSON.stringify(historyData));
+                renderHistory();
+            });
+        }
+    }
+
+    function importCSV(input) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            triggerLoading("IMPORTING DATA...", 1500, () => {
+                const lines = e.target.result.split('\n');
+                lines.slice(1).forEach(line => {
+                    const parts = line.split(',');
+                    if(parts[0] && parts[0].trim()) {
+                        students.push({ name: parts[0].trim(), level: parts[1]?.trim() || '', no: parts[2]?.trim() || '', status: null });
+                    }
+                });
+                students.sort((a,b) => a.no - b.no);
+                saveData();
+                alert('นำเข้าเรียบร้อย!');
+            });
+        };
+        reader.readAsText(input.files[0]);
+    }
+
+    function exportPDF() {
+        triggerLoading("GENERATING PDF...", 1800, () => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const date = document.getElementById('inputDate').value;
+            const roomName = document.getElementById('currentRoomDisplay').innerText;
+            doc.text(`Check-in Report: ${roomName} (${date})`, 14, 20);
+            doc.autoTable({ head: [['No', 'Name', 'Level', 'Status']], body: students.map(s => [s.no, s.name, s.level, s.status]), startY: 30 });
+            doc.save(`Checkin_${roomName}_${date}.pdf`);
+        });
+    }
+
+    function randomPick() {
+        if(students.length === 0) return alert("ยังไม่มีรายชื่อนักเรียน");
+        triggerLoading("SCANNING WINNER...", 1000, () => {
+            const lucky = students[Math.floor(Math.random()*students.length)];
+            alert(`ผู้โชคดีคือ: ${lucky.name} เลขที่ ${lucky.no}`);
+        });
+    }
+    </script>
+</body>
+</html>
